@@ -19,6 +19,9 @@ export const config = {
   port: num(process.env.PORT, 3000),
   storageDir: process.env.STORAGE_DIR ? path.resolve(process.env.STORAGE_DIR) : path.join(rootDir, 'storage'),
   clipdropKey: (process.env.CLIPDROP_API_KEY || '').trim(),
+  // Orrerie (LaMa inpainting) - the free, no-card provider.
+  orrerieKey: (process.env.ORRERIE_API_KEY || '').trim(),
+  orrerieBase: (process.env.ORRERIE_API_BASE || 'https://api.orrerie.ai/v1').replace(/\/+$/, ''),
   // Optional shared password for the whole app. Empty means no gate.
   appPassword: (process.env.APP_PASSWORD || '').trim(),
   clipdropBase: (process.env.CLIPDROP_API_BASE || 'https://clipdrop-api.co').replace(/\/+$/, ''),
@@ -42,16 +45,28 @@ export const config = {
 
 export function engineName() {
   if (config.clipdropKey) return 'clipdrop';
+  if (config.orrerieKey) return 'orrerie';
   if (config.localTestEngine) return 'local-test';
   return null;
 }
 
+/** Credits one removal call costs on the active provider. */
+export function creditsPerCall() {
+  const eng = engineName();
+  if (eng === 'orrerie') return 5;
+  if (eng === 'clipdrop') return 1;
+  return null;
+}
+
 export function publicStatus() {
+  const eng = engineName();
   return {
-    engine: engineName(),
-    aiReady: Boolean(config.clipdropKey),
-    testEngine: !config.clipdropKey && config.localTestEngine,
-    keyConfigured: Boolean(config.clipdropKey),
+    engine: eng,
+    aiReady: eng === 'clipdrop' || eng === 'orrerie',
+    testEngine: eng === 'local-test',
+    keyConfigured: eng === 'clipdrop' || eng === 'orrerie',
+    creditsPerCall: creditsPerCall(),
+    freeMonthlyCalls: eng === 'orrerie' ? 200 : null,
     limits: {
       imageMaxMB: Math.round(config.limits.imageMaxBytes / (1024 * 1024)),
       imageMaxMegapixels: config.limits.imageMaxMegapixels,

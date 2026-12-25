@@ -105,7 +105,7 @@ export async function startVideoPipeline(jobId, { maskRaw, bbox, mode, track }) 
       const box = bbox ? { x: bbox.x + off.dx, y: bbox.y + off.dy, w: bbox.w, h: bbox.h, width: W, height: H } : null;
       const t0 = Date.now();
       let out;
-      if (eng === 'clipdrop') {
+      if (eng === 'clipdrop' || eng === 'orrerie') {
         const key = `${off.dx},${off.dy}`;
         if (key !== lastKey || !lastMaskPng) {
           const shifted = shiftMask(maskRaw, W, H, off.dx, off.dy);

@@ -120,8 +120,9 @@ async function main() {
     if (appPassword) console.log('Password gate: ON (APP_PASSWORD is set).');
     else console.log('Password gate: OFF. Anyone with the URL can use the app.');
     if (eng === 'clipdrop') console.log('AI engine: Clipdrop (Cleanup + Remove Text). Key loaded from the server environment.');
+    else if (eng === 'orrerie') console.log('AI engine: Orrerie (image.inpaint LaMa + image.remove_text). Key loaded from the server environment.');
     else if (eng === 'local-test') console.log('AI engine: NOT CONNECTED. Local test engine is ON (ffmpeg delogo, not AI).');
-    else console.log('AI engine: NOT CONNECTED. Add CLIPDROP_API_KEY to .env and restart to enable AI removal.');
+    else console.log('AI engine: NOT CONNECTED. Add ORRERIE_API_KEY to .env and restart to enable AI removal.');
     if (!ffmpegOk) console.log('WARNING: ffmpeg/ffprobe were not found. Video processing needs ffmpeg in PATH.');
   });
 }
