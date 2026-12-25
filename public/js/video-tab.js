@@ -47,6 +47,8 @@ export function initVideoTab({ getStatus }) {
     track: $('#vidTrack'),
     mode: $('#vidMode'),
     modeHint: $('#vidModeHint'),
+    engine: $('#vidEngine'),
+    engineHint: $('#vidEngineHint'),
     estimate: $('#vidEstimate'),
     process: $('#vidProcess'),
     processHint: $('#vidProcessHint'),
@@ -91,6 +93,8 @@ export function initVideoTab({ getStatus }) {
 
   let job = null;
   let mode = 'fast';
+  // 'free' = one ffmpeg delogo pass (no key, no credits); 'ai' = one request per frame.
+  let engineChoice = getStatus().aiReady ? 'ai' : 'free';
   let busy = false; // uploading, detecting or processing
   let processing = false;
   let coverage = 0;
@@ -116,8 +120,10 @@ export function initVideoTab({ getStatus }) {
     if (busy) return;
     if (!has) {
       setHint(el.processHint, 'Brush or box over the logo to start.');
+    } else if (engineChoice === 'free') {
+      setHint(el.processHint, 'Ready. Free removal runs one ffmpeg pass over the whole clip: no credits, no key.', 'ok');
     } else if (!getStatus().engine) {
-      setHint(el.processHint, 'AI engine is not connected yet. Add ORRERIE_API_KEY to process.', 'warn');
+      setHint(el.processHint, 'The AI path needs a key. Add ORRERIE_API_KEY, or switch to the free removal.', 'warn');
     } else {
       setHint(el.processHint, 'Ready. Every frame is sent to the AI one by one. You can cancel while it runs.', 'ok');
     }
@@ -132,6 +138,15 @@ export function initVideoTab({ getStatus }) {
     const high = frames * 3.5 + 6;
 
     const line1 = document.createElement('div');
+    if (engineChoice === 'free') {
+      line1.innerHTML = `<b>Free</b> · one ffmpeg pass over ${frames} frame${frames === 1 ? '' : 's'} · <b>0 credits</b> · about <b>${fmtDuration(Math.max(2, Math.round(frames / 25)))}</b>`;
+      el.estimate.appendChild(line1);
+      const line2 = document.createElement('div');
+      line2.style.marginTop = '0.3rem';
+      line2.textContent = 'delogo fills the box from its edges: the area goes soft and loses detail. For a hard logo on a busy background, the AI path looks better.';
+      el.estimate.appendChild(line2);
+      return;
+    }
     line1.innerHTML = `<b>${frames}</b> frame${frames === 1 ? '' : 's'} · <b>${frames}</b> AI removal call${frames === 1 ? '' : 's'} · about <b>${fmtDuration(low)} – ${fmtDuration(high)}</b>`;
     el.estimate.appendChild(line1);
 
@@ -176,6 +191,30 @@ export function initVideoTab({ getStatus }) {
           : 'Fast is quicker. HD Quality takes longer and gives cleaner edges.',
     );
     updateEstimate();
+  }
+
+  function setEngine(next) {
+    const aiReady = Boolean(getStatus().engine);
+    engineChoice = next === 'ai' && aiReady ? 'ai' : 'free';
+    for (const btn of $$('.seg', el.engine)) {
+      const active = btn.dataset.engine === engineChoice;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      if (btn.dataset.engine === 'ai') {
+        btn.disabled = !aiReady;
+        btn.title = aiReady ? 'AI inpainting, one request per frame' : 'No AI key is set, so only the free removal is available';
+      }
+    }
+    for (const btn of $$('.seg', el.mode)) btn.disabled = engineChoice === 'free';
+    setHint(
+      el.engineHint,
+      engineChoice === 'free'
+        ? 'Free: one ffmpeg delogo pass, no key and no credits. It fills the box from its edges, so the covered area goes soft instead of being rebuilt.'
+        : `AI: ${getStatus().creditsPerCall || 5} credits per frame, cleaner edges and real reconstruction. Needs an API key.`,
+      engineChoice === 'free' ? 'ok' : 'warn',
+    );
+    updateEstimate();
+    updateProcessState();
   }
 
   function startElapsed() {
@@ -330,6 +369,7 @@ export function initVideoTab({ getStatus }) {
       form.append('mask', maskBlob, 'mask.png');
       form.append('mode', mode);
       form.append('track', el.track.checked ? 'true' : 'false');
+      form.append('engine', engineChoice);
       const data = await api(`/api/video/${job.id}/process`, { method: 'POST', form });
       if (token !== runToken) return;
       job = data.job;
@@ -442,7 +482,9 @@ export function initVideoTab({ getStatus }) {
     bits.push(r?.hasAudio ? 'original audio kept' : 'no audio track');
     setResultNote(
       el.result,
-      `${test
+      `${r?.engine === 'delogo'
+        ? 'Removed with ffmpeg delogo in one pass: free, no credits, no AI. The box area is filled from its edges, so it reads soft.'
+        : test
         ? 'Result from the local ffmpeg test engine (delogo), not AI.'
         : r?.engine === 'orrerie'
           ? 'Real AI inpainting with Orrerie (LaMa) on every frame.'
@@ -530,6 +572,10 @@ export function initVideoTab({ getStatus }) {
     const btn = e.target.closest('.seg');
     if (btn) setMode(btn.dataset.mode);
   });
+  el.engine.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg');
+    if (btn && !btn.disabled) setEngine(btn.dataset.engine);
+  });
   el.track.addEventListener('change', updateEstimate);
   el.editAgain.addEventListener('click', () => {
     vc.pause();
@@ -549,6 +595,7 @@ export function initVideoTab({ getStatus }) {
   });
 
   setMode('fast');
+  setEngine(engineChoice);
   updateProcessState();
   setHint(el.detectStatus, TIP);
 

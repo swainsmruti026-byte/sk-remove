@@ -80,6 +80,7 @@ export function setBusy(btn, busy, busyText) {
 }
 
 export function engineLabel(engine) {
+  if (engine === 'delogo') return 'Free · delogo (no AI)';
   if (engine === 'orrerie') return 'AI · Orrerie (LaMa)';
   if (engine === 'clipdrop') return 'AI · Clipdrop';
   if (engine === 'local-test') return 'Test engine · not AI';
@@ -88,6 +89,10 @@ export function engineLabel(engine) {
 
 export function isTestEngine(engine) {
   return engine === 'local-test';
+}
+
+export function isFreeEngine(engine) {
+  return engine === 'delogo';
 }
 
 /** Trigger a browser download for a same-origin URL without leaving the page. */
