@@ -76,10 +76,10 @@
         </div>
         <div class="notice-body">
           <h4>AI engine is not connected yet</h4>
-          <p>Add <code>CLIPDROP_API_KEY</code> to your <code>.env</code> file and restart the server to turn on real AI removal. You can already upload files, draw masks and try every screen — processing will tell you what is missing instead of showing fake results.</p>
+          <p>Add <code>ORRERIE_API_KEY</code> to your <code>.env</code> file and restart the server to turn on real AI removal. You can already upload files, draw masks and try every screen — processing will tell you what is missing instead of showing fake results.</p>
         </div>
         <div class="notice-actions">
-          <a class="btn btn-secondary btn-sm" href="https://clipdrop.co/apis" target="_blank" rel="noopener noreferrer">Get an API key</a>
+          <a class="btn btn-secondary btn-sm" href="https://orrerie.ai/" target="_blank" rel="noopener noreferrer">Get an API key</a>
           <a class="btn btn-ghost btn-sm" href="#connect">How to connect</a>
         </div>
       </div>
@@ -89,7 +89,7 @@
         </div>
         <div class="notice-body">
           <h4>Local test engine is ON (not AI)</h4>
-          <p>Results use ffmpeg's basic <code>delogo</code> filter so the full pipeline can be tested without a key. Quality is low and automatic detection is off. Set <code>CLIPDROP_API_KEY</code> for real AI removal.</p>
+          <p>Results use ffmpeg's basic <code>delogo</code> filter so the full pipeline can be tested without a key. Quality is low and automatic detection is off. Set <code>ORRERIE_API_KEY</code> for real AI removal.</p>
         </div>
       </div>
     </section>
@@ -219,7 +219,7 @@
               <span class="eyebrow-sm">RESULT</span>
               <h3>Before &amp; after</h3>
             </div>
-            <span class="badge badge-ai" id="imgResultBadge">AI · Clipdrop</span>
+            <span class="badge badge-ai" id="imgResultBadge">AI · engine</span>
           </div>
           <div class="compare" id="imgCompare" style="--pos:50">
             <img class="compare-before" id="imgBefore" alt="Image before removal">
@@ -370,7 +370,7 @@
               <span class="eyebrow-sm">RESULT</span>
               <h3>Before &amp; after</h3>
             </div>
-            <span class="badge badge-ai" id="vidResultBadge">AI · Clipdrop</span>
+            <span class="badge badge-ai" id="vidResultBadge">AI · engine</span>
           </div>
           <div class="vcompare" id="vidCompare" style="--pos:50">
             <video id="vidBefore" playsinline muted loop preload="metadata"></video>
@@ -422,12 +422,12 @@
         <article class="card how-card reveal">
           <span class="how-num">02</span>
           <h3>Detect &amp; mask</h3>
-          <p>Auto detect asks Clipdrop Remove Text to find text and watermarks. You can also paint a brush stroke or drag a box. The marked area is the mask.</p>
+          <p>Auto detect asks the provider's text remover to find text and watermarks. You can also paint a brush stroke or drag a box. The marked area is the mask.</p>
         </article>
         <article class="card how-card reveal">
           <span class="how-num">03</span>
           <h3>AI rebuilds the background</h3>
-          <p>Clipdrop Cleanup removes the masked area and reconstructs what was behind it. For video, SK Remove inpainting runs on every frame.</p>
+          <p>The inpainting model removes the masked area and reconstructs what was behind it. For video, SK Remove inpainting runs on every frame.</p>
         </article>
         <article class="card how-card reveal">
           <span class="how-num">04</span>
@@ -450,7 +450,7 @@
       <div class="section-head reveal">
         <span class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span> LIMITS &amp; CREDITS</span>
         <h2>Clear limits. <span class="grad-text">No surprises.</span></h2>
-        <p>Every AI call uses Clipdrop credits on your account. These are the limits built into SK Remove.</p>
+        <p>Every AI call uses credits on the provider account. These are the limits built into SK Remove.</p>
       </div>
       <div class="limits-grid">
         <article class="card limit-card reveal">
@@ -464,7 +464,7 @@
             <li><b>Formats:</b> <span id="limImgTypes">JPG, PNG, WEBP</span></li>
             <li><b>File size:</b> up to <span id="limImgSize">25 MB</span></li>
             <li><b>Resolution:</b> up to <span id="limImgMp">16 megapixels</span> (for example 4000 × 4000)</li>
-            <li><b>Credits:</b> auto detect uses 1. Removal uses 1 more. Manual mask + removal uses 1.</li>
+            <li><b>Credits:</b> auto detect is one call, removal is one more. 5 credits a call on Orrerie, 1 on Clipdrop.</li>
             <li>WEBP is converted to PNG on the server before AI processing.</li>
           </ul>
         </article>
@@ -479,7 +479,7 @@
             <li><b>Formats:</b> <span id="limVidTypes">MP4, MOV</span></li>
             <li><b>File size:</b> up to <span id="limVidSize">150 MB</span></li>
             <li><b>Length:</b> up to <span id="limVidDur">30 seconds</span> and <span id="limVidFrames">900 frames</span></li>
-            <li><b>Credits:</b> auto detect uses 1. Inpainting uses 1 credit per frame. A 10 second 30 fps clip is 300 frames = 300 credits.</li>
+            <li><b>Credits:</b> auto detect is one call. Inpainting is one call per frame — 5 credits each on Orrerie, 1 on Clipdrop. A 10 second 30 fps clip is 300 frames, which is 1,500 Orrerie credits.</li>
             <li><b>Speed:</b> each frame is a separate AI call. Short clips finish in minutes. Long clips can take 20–45 minutes. You can cancel at any time.</li>
             <li><b>Export:</b> MP4 (H.264, CRF 16) at the original resolution and frame rate, with the original audio.</li>
           </ul>
@@ -492,7 +492,7 @@
             <h3>Privacy &amp; permission</h3>
           </div>
           <ul class="limit-list">
-            <li>Your Clipdrop API key stays on the server. The browser never sees it.</li>
+            <li>Your API key stays on the server. The browser never sees it.</li>
             <li>Uploads and results are stored on your own server in the <code>storage/</code> folder. Delete any item from History.</li>
             <li>History keeps the last 60 finished jobs. Older ones are removed automatically.</li>
             <li>Process only content you own or have permission to edit.</li>
@@ -506,7 +506,7 @@
         <div class="connect-head">
           <span class="eyebrow-sm">AI ENGINE</span>
           <h2 id="connectTitle">Connect the AI engine</h2>
-          <p id="connectLead">SK Remove uses the Clipdrop API (Jasper) for real AI inpainting. The key lives only in the server environment.</p>
+          <p id="connectLead">SK Remove uses Orrerie for real AI inpainting. The key lives only in the server environment.</p>
         </div>
         <div id="connectBody"></div>
       </div>
@@ -535,7 +535,7 @@
         <span class="brand-text">SK <b>Remove</b></span>
       </div>
       <p>AI logo and watermark removal for images and video. Use only content you own or have permission to edit.</p>
-      <p class="muted">© <span id="year">2026</span> SK Remove · Powered by the Clipdrop API (Jasper) when connected.</p>
+      <p class="muted">© <span id="year">2026</span> SK Remove · Powered by Orrerie or Clipdrop when connected.</p>
     </div>
   </footer>
 
