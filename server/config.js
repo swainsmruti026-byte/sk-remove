@@ -1,0 +1,66 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const rootDir = path.resolve(here, '..');
+
+// Load .env from the project root (quiet: no banner if the file is missing).
+dotenv.config({ path: path.join(rootDir, '.env'), quiet: true });
+
+const num = (value, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+export const config = {
+  rootDir,
+  publicDir: path.join(rootDir, 'public'),
+  port: num(process.env.PORT, 3000),
+  storageDir: process.env.STORAGE_DIR ? path.resolve(process.env.STORAGE_DIR) : path.join(rootDir, 'storage'),
+  clipdropKey: (process.env.CLIPDROP_API_KEY || '').trim(),
+  // Optional shared password for the whole app. Empty means no gate.
+  appPassword: (process.env.APP_PASSWORD || '').trim(),
+  clipdropBase: (process.env.CLIPDROP_API_BASE || 'https://clipdrop-api.co').replace(/\/+$/, ''),
+  ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
+  ffprobePath: process.env.FFPROBE_PATH || 'ffprobe',
+  // Development-only local test engine (ffmpeg delogo). Not AI. Never used when a key is set.
+  localTestEngine: process.env.SK_LOCAL_TEST_ENGINE === '1',
+  limits: {
+    imageMaxBytes: 25 * 1024 * 1024,
+    imageMaxMegapixels: 16,
+    imageMinSide: 32,
+    imageTypes: ['jpg', 'jpeg', 'png', 'webp'],
+    videoMaxBytes: num(process.env.MAX_VIDEO_MB, 150) * 1024 * 1024,
+    videoMaxDurationSec: num(process.env.MAX_VIDEO_DURATION_SEC, 30),
+    videoMaxFrames: num(process.env.MAX_VIDEO_FRAMES, 900),
+    videoMaxMegapixels: 16,
+    videoTypes: ['mp4', 'mov'],
+  },
+  historyLimit: 60,
+};
+
+export function engineName() {
+  if (config.clipdropKey) return 'clipdrop';
+  if (config.localTestEngine) return 'local-test';
+  return null;
+}
+
+export function publicStatus() {
+  return {
+    engine: engineName(),
+    aiReady: Boolean(config.clipdropKey),
+    testEngine: !config.clipdropKey && config.localTestEngine,
+    keyConfigured: Boolean(config.clipdropKey),
+    limits: {
+      imageMaxMB: Math.round(config.limits.imageMaxBytes / (1024 * 1024)),
+      imageMaxMegapixels: config.limits.imageMaxMegapixels,
+      imageTypes: ['JPG', 'PNG', 'WEBP'],
+      videoMaxMB: Math.round(config.limits.videoMaxBytes / (1024 * 1024)),
+      videoMaxDurationSec: config.limits.videoMaxDurationSec,
+      videoMaxFrames: config.limits.videoMaxFrames,
+      videoMaxMegapixels: config.limits.videoMaxMegapixels,
+      videoTypes: ['MP4', 'MOV'],
+    },
+  };
+}
