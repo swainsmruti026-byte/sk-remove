@@ -2,7 +2,7 @@
 
 Premium AI-powered logo and watermark removal for **images** and **videos**.
 
-SK Remove finds a logo or watermark, lets you refine the area with a brush, box or eraser, removes it with real AI inpainting (Clipdrop Cleanup), and rebuilds the background. For videos, it tracks the logo across frames, inpaints every frame and rebuilds an MP4 with the original audio.
+SK Remove finds a logo or watermark, lets you refine the area with a brush, box or eraser, removes it with real AI inpainting, and rebuilds the background. For videos, it tracks the logo across frames, inpaints every frame and rebuilds an MP4 with the original audio.
 
 Use it only on content you own or have permission to edit.
 
@@ -18,7 +18,7 @@ Requirements:
 ```bash
 npm install
 cp .env.example .env
-# open .env and set CLIPDROP_API_KEY=your_key_here
+# open .env and set ORRERIE_API_KEY=your_key_here
 npm start            # or: npm run dev  (restarts on file changes)
 ```
 
@@ -29,19 +29,36 @@ Open <http://localhost:3000>.
 The app runs and is fully testable without a key:
 
 - Uploads, the mask editor (brush / box / eraser), the before/after slider, history and downloads all work.
-- Auto detect and removal show a clear message: *"Real AI processing is not connected yet. Add CLIPDROP_API_KEY to your .env file and restart the server."*
+- Auto detect and removal show a clear message: *"Real AI processing is not connected yet. Add ORRERIE_API_KEY to your .env file and restart the server."*
 - No fake results are ever produced.
 
 ### Getting a key
 
-1. Create a Clipdrop (Jasper) API key at <https://clipdrop.co/apis>.
-2. Put it in `.env`:
+The engine sits behind a small seam (`server/inpaint.js`), so the provider can be
+swapped without touching the routes, the video pipeline or the frontend.
+
+**Orrerie (default, free, no card)** — <https://orrerie.ai/>:
+
+1. Sign up. The free plan needs no card: 3,000 credits a month, 1,000 of them for
+   AI tools (about 200 removal calls, since `image.inpaint` is 5 credits).
+2. Create an API key with the `tools.execute` scope.
+3. Put it in `.env` and restart:
 
    ```env
-   CLIPDROP_API_KEY=your_key_here
+   ORRERIE_API_KEY=orr_live_your_key_here
    ```
 
-3. Restart the server. The status chip at the top turns green ("AI connected").
+`image.inpaint` runs LaMa (`big-lama`, ONNX) on Orrerie's own servers. It takes the
+image and the mask as base64 in one JSON call, the mask is the same size as the
+image with white = erase, and the cleaned image comes back at the original
+resolution. Auto detect uses `image.remove_text` (PaddleOCR boxes + LaMa) on the
+same key.
+
+**Clipdrop (optional, legacy)** — Clipdrop is part of Jasper now and no longer
+hands out self-serve API keys. The Clipdrop path is kept so it can come back if a
+key ever exists; set `CLIPDROP_API_KEY` and it takes priority over Orrerie.
+
+The status chip at the top turns green ("AI connected") once either key loads.
 
 The key is read only by the server (`server/config.js`). It is never sent to the browser.
 
@@ -51,8 +68,8 @@ The key is read only by the server (`server/config.js`). It is never sent to the
 
 | Step | Image | Video |
 | --- | --- | --- |
-| Automatic detection | Clipdrop **Remove Text** (`POST /remove-text/v1`). The server compares the result with the original, turns changed pixels into a mask, and shows it in the editor. | Same, on the reference frame. |
-| Removal | Clipdrop **Cleanup** (`POST /cleanup/v1`) with the mask you drew or the detected mask. `Fast` or `HD Quality` (`quality`) mode. | Same, once per frame. |
+| Automatic detection | Orrerie **`image.remove_text`** (or Clipdrop Remove Text). The server compares the result with the original, turns changed pixels into a mask, and shows it in the editor. | Same, on the reference frame. |
+| Removal | Orrerie **`image.inpaint`** (LaMa) with the mask you drew or the detected mask. On Clipdrop the `Fast` / `HD Quality` switch maps to its `quality` mode; Orrerie always runs at full quality. | Same, once per frame. |
 | Output | Lossless PNG (original resolution) + JPG copy. | MP4 (H.264, CRF 16, original resolution, frame rate and audio). |
 
 Mask rules (enforced by the server and the editor):
@@ -67,12 +84,12 @@ If automatic detection finds nothing useful (changed area < 0.02 %), SK Remove s
 
 1. **Upload** – MP4/MOV is checked with `ffprobe` (duration, frame count, resolution, audio). A reference frame is extracted for the mask editor.
 2. **Track** – the masked area crop of the reference frame is the template. Each frame is searched near the previous position with normalized cross-correlation at low resolution, then the offset is applied at full resolution. The mask moves with the logo.
-3. **Inpaint** – every frame is sent to Clipdrop Cleanup one by one (retries on rate limit / server errors). Progress, ETA and Cancel are available while it runs.
+3. **Inpaint** – every frame is sent to the inpainting provider one by one (retries on rate limit / server errors). Progress, ETA and Cancel are available while it runs.
 4. **Encode** – `ffmpeg` rebuilds the video and keeps the original audio (copied when MP4 supports it, otherwise AAC 256 kbps).
 
 **Honest limits and speed**
 
-- Each frame is a separate AI call and uses **1 credit**. A 10 s clip at 30 fps = 300 frames = 300 credits.
+- Each frame is a separate AI call: **5 credits** on Orrerie, **1** on Clipdrop. A 10 s clip at 30 fps = 300 frames = 1,500 Orrerie credits, which is more than the whole free monthly allowance. Video is realistically a paid-plan feature; the studio shows the estimate before you start.
 - Each call takes roughly 1–3.5 s, so a short clip takes minutes. A long clip (for example 30 s at 30 fps = 900 frames) can take 20–45 minutes. You can cancel at any time; the original is untouched.
 - Limits: **30 seconds** and **900 frames** by default (both adjustable in `.env`).
 - Tracking works best for opaque logos on a changing background. For a static watermark the mask simply stays in place. Complex transparent watermarks may need a second pass.
@@ -88,7 +105,7 @@ If automatic detection finds nothing useful (changed area < 0.02 %), SK Remove s
 | Length | – | 30 seconds, 900 frames |
 | Resolution | 16 megapixels (e.g. 4000 × 4000) | 16 megapixels per frame |
 | Output | PNG + JPG, original size | MP4 H.264 CRF 16 + original audio |
-| Credits (Clipdrop) | 1 per removal, +1 for auto detect | 1 per frame, +1 for auto detect |
+| Credits | 5 per removal on Orrerie, 1 on Clipdrop; +1 call for auto detect | 5 per frame on Orrerie, 1 on Clipdrop; +1 call for auto detect |
 
 WEBP (and PNG with transparency) is converted to PNG on the server before AI processing.
 History keeps the last 60 finished jobs; older job folders are deleted automatically.
@@ -98,16 +115,18 @@ Server environment variables (`.env`):
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
-| `CLIPDROP_API_KEY` | – | Clipdrop (Jasper) API key |
+| `ORRERIE_API_KEY` | – | Orrerie API key (free plan, no card) |
+| `ORRERIE_API_BASE` | `https://api.orrerie.ai/v1` | Orrerie API base URL |
+| `CLIPDROP_API_KEY` | – | Optional legacy Clipdrop key; wins over Orrerie when set |
 | `APP_PASSWORD` | – | Optional shared password for the whole app (page and API). Empty means no login |
-| `CLIPDROP_API_BASE` | `https://clipdrop-api.co` | API base URL |
+| `CLIPDROP_API_BASE` | `https://clipdrop-api.co` | Clipdrop API base URL |
 | `MAX_VIDEO_DURATION_SEC` | `30` | Max video length |
 | `MAX_VIDEO_FRAMES` | `900` | Max decoded frames per video |
 | `MAX_VIDEO_MB` | `150` | Max video file size |
 | `SK_LOCAL_TEST_ENGINE` | off | Development only: `1` runs the pipeline with a local ffmpeg `delogo` test engine (not AI, clearly labelled). Ignored when a key is set. |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Binary paths |
 
-Error messages from Clipdrop are mapped to plain messages in the studio: rejected key, no credits, rate limit, bad input, service unavailable.
+Error messages from the provider are mapped to plain messages in the studio: rejected key, no credits (including the Orrerie free-plan cap), rate limit, bad input, service unavailable.
 
 ---
 
@@ -128,8 +147,8 @@ SK_LOCAL_TEST_ENGINE=1 npm start
 With the test engine:
 
 - Images and videos process end to end with `delogo`. Results are marked **"Test engine · not AI"** in the result card, history and API responses.
-- Auto detect stays off and explains that it needs the Clipdrop key. Draw a box or brush mask instead.
-- Never enable this in production. As soon as `CLIPDROP_API_KEY` is set, the real Clipdrop engine is used.
+- Auto detect stays off and explains that it needs an AI key. Draw a box or brush mask instead.
+- Never enable this in production. As soon as `ORRERIE_API_KEY` or `CLIPDROP_API_KEY` is set, the real engine is used.
 
 ---
 
@@ -143,7 +162,7 @@ npm run start:prod   # NODE_ENV=production node server/index.js (serves the proj
 To deploy the `dist/` folder on its own:
 
 ```bash
-cd dist && npm install --omit=dev && CLIPDROP_API_KEY=... npm start
+cd dist && npm install --omit=dev && ORRERIE_API_KEY=... npm start
 ```
 
 The frontend is plain HTML/CSS/ES modules with no bundler step. `storage/` (uploads, results, history) is created next to the server at runtime; set `STORAGE_DIR` to move it.
@@ -156,8 +175,9 @@ The frontend is plain HTML/CSS/ES modules with no bundler step. `storage/` (uplo
 server/
   index.js          Express app, static files, error handling
   config.js         env + limits + engine detection
+  orrerie.js        Orrerie image.inpaint / image.remove_text client, error mapping
   clipdrop.js       Clipdrop Cleanup / Remove Text client, retries, error mapping
-  inpaint.js        engine switch (Clipdrop or local test engine)
+  inpaint.js        engine seam: Orrerie, Clipdrop or the local test engine
   testEngine.js     ffmpeg delogo test engine (development only)
   imaging.js        mask diffing for auto detect, mask validation, mask shifting
   ffmpeg.js         ffprobe, frame extraction, low-res decode, final encode
@@ -190,9 +210,9 @@ Uploads require `consent=true` ("I own this content or have permission to edit i
 
 ## Privacy
 
-- Your Clipdrop key stays on the server.
+- Your API key stays on the server.
 - Uploads, masks and results are stored in `storage/` on your server only. Delete any item from History to remove its files.
-- Selected images, masks and video frames are sent to the Clipdrop API for processing when the AI engine is connected.
+- Selected images, masks and video frames are sent to the inpainting provider (Orrerie, or Clipdrop if you use that key) for processing when the AI engine is connected.
 
 ---
 
@@ -200,9 +220,9 @@ Uploads require `consent=true` ("I own this content or have permission to edit i
 
 | Message | Fix |
 | --- | --- |
-| AI engine is not connected yet | Set `CLIPDROP_API_KEY` in `.env` and restart |
-| Clipdrop rejected the API key | Check the key, or create a new one |
-| Your Clipdrop account is out of credits | Add credits in the Clipdrop dashboard or use a smaller selection / fewer frames |
+| AI engine is not connected yet | Set `ORRERIE_API_KEY` in `.env` and restart |
+| Orrerie rejected the API key | Check the key and that it has the `tools.execute` scope, or create a new one |
+| Out of credits | The free Orrerie plan allows 1,000 AI credits a month (about 200 removals). Wait for the reset, or use a smaller selection / fewer frames |
 | The AI service is rate limited | Wait a moment; video jobs retry automatically |
 | ffmpeg was not found | Install ffmpeg and make sure `ffmpeg` and `ffprobe` are in `PATH` |
 | This video is … seconds long | Trim it to the limit (default 30 s), or raise `MAX_VIDEO_DURATION_SEC` / `MAX_VIDEO_FRAMES` |

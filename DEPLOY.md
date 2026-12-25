@@ -10,7 +10,7 @@ repo on a free instance: no card, no paid plan.
 | --- | --- |
 | `Dockerfile` | Node 22 slim image with `ffmpeg` (and `ffprobe`) installed, `npm ci --omit=dev`, `npm start` as the command |
 | `.dockerignore` | Keeps `node_modules`, `.env`, `storage/` and `dist/` out of the image |
-| `render.yaml` | Blueprint: Docker runtime, **free** plan, Singapore region, health check on `/api/status`, `CLIPDROP_API_KEY` left empty for the dashboard, `APP_PASSWORD` generated per deploy |
+| `render.yaml` | Blueprint: Docker runtime, **free** plan, Singapore region, health check on `/api/status`, `ORRERIE_API_KEY` left empty for the dashboard, `APP_PASSWORD` generated per deploy |
 
 ## Steps
 
@@ -28,7 +28,7 @@ repo on a free instance: no card, no paid plan.
    `APP_PASSWORD`, with a reveal button. Signing in asks for any username and that
    password. Clearing the variable turns the gate off.
 5. **Set the key** — in the service's **Environment** tab add
-   `CLIPDROP_API_KEY` with the key from <https://clipdrop.co/apis>.
+   `ORRERIE_API_KEY` with the key from <https://orrerie.ai/> (free plan, no card, key needs the `tools.execute` scope).
    Save; Render redeploys. `STORAGE_DIR=/tmp/sk-remove-storage` is already set by
    the blueprint and should not be changed.
 6. **Open the URL** — `https://sk-remove.onrender.com` (Render appends a suffix if

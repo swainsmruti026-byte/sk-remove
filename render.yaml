@@ -7,7 +7,7 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/status
     envVars:
-      - key: CLIPDROP_API_KEY
+      - key: ORRERIE_API_KEY
         sync: false
       - key: APP_PASSWORD
         generateValue: true
