@@ -34,10 +34,18 @@ repo on a free instance: no card, no paid plan.
 6. **Open the URL** — `https://sk-remove.onrender.com` (Render appends a suffix if
    the name is taken). The status chip at the top turns green when the key is live.
 
+## What runs with no key
+
+Video removal works without any key: the studio's free option is one ffmpeg
+`delogo` pass over the whole clip, 0 credits, and it keeps resolution, frame rate
+and audio. Images need the key for AI removal. So the service is useful the moment
+it deploys, before he has an Orrerie account.
+
 ## Free-instance limits that matter here
 
-- 512 MB RAM, a fraction of one CPU. Image removal is fine; long video jobs will
-  be slow and may run out of memory. Keep video clips short.
+- 512 MB RAM, a fraction of one CPU. Image removal and the free delogo pass are
+  fine; the per-frame AI video path is slow and may run out of memory. Keep AI
+  video clips short.
 - The service sleeps after 15 minutes with no traffic and takes about a minute to
   wake up.
 - The disk is ephemeral: uploads and history live in `/tmp` and are lost whenever

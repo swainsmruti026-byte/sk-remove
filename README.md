@@ -26,10 +26,11 @@ Open <http://localhost:3000>.
 
 ### Without an API key
 
-The app runs and is fully testable without a key:
+The app runs without a key, and video removal works for real:
 
-- Uploads, the mask editor (brush / box / eraser), the before/after slider, history and downloads all work.
-- Auto detect and removal show a clear message: *"Real AI processing is not connected yet. Add ORRERIE_API_KEY to your .env file and restart the server."*
+- **Videos: the free removal works with no key at all.** It is one ffmpeg `delogo` pass over the whole clip, with the box grown a little past your selection. No credits, no account, no limit beyond the upload limits. It keeps the resolution, the frame rate and the original audio. It fills the box from its edges, so the covered area goes soft: on a plain or smooth background the result is close to invisible, on a busy moving background you can see a smear where the logo was. That is the trade, and the studio says so before you start.
+- Images need a key for AI removal. Uploads, the mask editor (brush / box / eraser), the before/after slider, history and downloads all work without one.
+- Auto detect and AI removal show a clear message: *"Real AI processing is not connected yet. Add ORRERIE_API_KEY to your .env file and restart the server."*
 - No fake results are ever produced.
 
 ### Getting a key
@@ -80,6 +81,22 @@ Mask rules (enforced by the server and the editor):
 
 If automatic detection finds nothing useful (changed area < 0.02 %), SK Remove says so and you simply brush or box over the logo. The manual mask always works.
 
+### Two ways to remove a logo from a video
+
+| | Free (`delogo`) | AI (per frame) |
+| --- | --- | --- |
+| Key needed | No | Yes |
+| Cost | 0 credits, unlimited | 5 credits per frame on Orrerie |
+| How | one ffmpeg `delogo` pass over the whole clip | every frame is inpainted and the video is rebuilt |
+| Keeps | resolution, frame rate, audio | resolution, frame rate, audio |
+| Looks | the box is filled from its edges: invisible on smooth backgrounds, a visible soft smear on busy moving ones | the area is rebuilt from surrounding content, so edges and texture survive |
+| Length | up to the upload limit (120 s) | 30 s / 900 frames by default |
+
+The box is grown 8 px past your selection on the free path (`grow`), because a box
+that ends exactly at the logo leaves a rim of the old logo behind. The studio lets
+you pick either engine; nothing is switched silently, and the AI option is disabled
+when no key is set.
+
 ### Video pipeline
 
 1. **Upload** – MP4/MOV is checked with `ffprobe` (duration, frame count, resolution, audio). A reference frame is extracted for the mask editor.
@@ -102,7 +119,7 @@ If automatic detection finds nothing useful (changed area < 0.02 %), SK Remove s
 | --- | --- | --- |
 | Formats | JPG, PNG, WEBP | MP4, MOV |
 | File size | 25 MB | 150 MB |
-| Length | – | 30 seconds, 900 frames |
+| Length | – | 120 seconds / 3600 frames to upload. The free delogo path takes all of it; the AI path is capped at 30 seconds / 900 frames (one request per frame) |
 | Resolution | 16 megapixels (e.g. 4000 × 4000) | 16 megapixels per frame |
 | Output | PNG + JPG, original size | MP4 H.264 CRF 16 + original audio |
 | Credits | 5 per removal on Orrerie, 1 on Clipdrop; +1 call for auto detect | 5 per frame on Orrerie, 1 on Clipdrop; +1 call for auto detect |
@@ -120,8 +137,10 @@ Server environment variables (`.env`):
 | `CLIPDROP_API_KEY` | – | Optional legacy Clipdrop key; wins over Orrerie when set |
 | `APP_PASSWORD` | – | Optional shared password for the whole app (page and API). Empty means no login |
 | `CLIPDROP_API_BASE` | `https://clipdrop-api.co` | Clipdrop API base URL |
-| `MAX_VIDEO_DURATION_SEC` | `30` | Max video length |
-| `MAX_VIDEO_FRAMES` | `900` | Max decoded frames per video |
+| `MAX_VIDEO_DURATION_SEC` | `120` | Max upload length (both engines) |
+| `MAX_VIDEO_FRAMES` | `3600` | Max frames in an uploaded video |
+| `MAX_AI_VIDEO_DURATION_SEC` | `30` | Length cap for the AI path only (one request per frame) |
+| `MAX_AI_VIDEO_FRAMES` | `900` | Frame cap for the AI path only |
 | `MAX_VIDEO_MB` | `150` | Max video file size |
 | `SK_LOCAL_TEST_ENGINE` | off | Development only: `1` runs the pipeline with a local ffmpeg `delogo` test engine (not AI, clearly labelled). Ignored when a key is set. |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Binary paths |
