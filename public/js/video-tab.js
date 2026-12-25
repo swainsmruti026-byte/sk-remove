@@ -117,7 +117,7 @@ export function initVideoTab({ getStatus }) {
     if (!has) {
       setHint(el.processHint, 'Brush or box over the logo to start.');
     } else if (!getStatus().engine) {
-      setHint(el.processHint, 'AI engine is not connected yet. Add CLIPDROP_API_KEY to process.', 'warn');
+      setHint(el.processHint, 'AI engine is not connected yet. Add ORRERIE_API_KEY to process.', 'warn');
     } else {
       setHint(el.processHint, 'Ready. Every frame is sent to the AI one by one. You can cancel while it runs.', 'ok');
     }
@@ -137,7 +137,10 @@ export function initVideoTab({ getStatus }) {
 
     const line2 = document.createElement('div');
     line2.style.marginTop = '0.3rem';
-    line2.textContent = `Credits: ${frames} for removal${mode === 'quality' ? ' (HD Quality is slower per frame)' : ''} + 1 if you use Auto detect.`;
+    const cpc = getStatus().creditsPerCall || 1;
+    const monthly = getStatus().freeMonthlyCalls;
+    line2.textContent = `Credits: ${frames * cpc} for removal (${cpc} per frame)${mode === 'quality' ? ' (HD Quality is slower per frame)' : ''} + one call if you use Auto detect.`
+      + (monthly ? ` The free plan covers about ${monthly} calls a month.` : '');
     el.estimate.appendChild(line2);
 
     if (frames >= 180) {
@@ -166,9 +169,11 @@ export function initVideoTab({ getStatus }) {
     }
     setHint(
       el.modeHint,
-      mode === 'quality'
-        ? 'HD Quality asks Clipdrop for the slower "quality" mode on every frame: cleaner edges, much longer wait.'
-        : 'Fast is quicker. HD Quality takes longer and gives cleaner edges.',
+      getStatus().engine === 'orrerie'
+        ? 'Orrerie runs LaMa at full quality, so Fast and HD Quality give the same result. The switch only changes the call on Clipdrop.'
+        : mode === 'quality'
+          ? 'HD Quality asks Clipdrop for the slower "quality" mode on every frame: cleaner edges, much longer wait.'
+          : 'Fast is quicker. HD Quality takes longer and gives cleaner edges.',
     );
     updateEstimate();
   }
@@ -437,7 +442,11 @@ export function initVideoTab({ getStatus }) {
     bits.push(r?.hasAudio ? 'original audio kept' : 'no audio track');
     setResultNote(
       el.result,
-      `${test ? 'Result from the local ffmpeg test engine (delogo), not AI.' : 'Real AI inpainting with Clipdrop Cleanup on every frame.'} MP4 · H.264 CRF 16 · ${bits.join(' · ')}.`,
+      `${test
+        ? 'Result from the local ffmpeg test engine (delogo), not AI.'
+        : r?.engine === 'orrerie'
+          ? 'Real AI inpainting with Orrerie (LaMa) on every frame.'
+          : 'Real AI inpainting with Clipdrop Cleanup on every frame.'} MP4 · H.264 CRF 16 · ${bits.join(' · ')}.`,
     );
     requestAnimationFrame(() => el.result.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }

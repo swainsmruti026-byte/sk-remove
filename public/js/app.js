@@ -112,8 +112,11 @@ function renderConnectCard(s) {
   const body = $('#connectBody');
 
   if (s.aiReady) {
+    const isOrrerie = s.engine === 'orrerie';
     title.textContent = 'AI engine is connected';
-    lead.textContent = 'Clipdrop Cleanup and Remove Text are active. The key is loaded on the server and never reaches the browser.';
+    lead.textContent = isOrrerie
+      ? 'Orrerie inpainting (LaMa) and Remove Text are active. The key is loaded on the server and never reaches the browser.'
+      : 'Clipdrop Cleanup and Remove Text are active. The key is loaded on the server and never reaches the browser.';
     body.innerHTML = `
       <div class="connect-ok">
         <div class="notice-icon" aria-hidden="true">
@@ -121,20 +124,24 @@ function renderConnectCard(s) {
         </div>
         <div>
           <h4>Real AI removal is on</h4>
-          <p>Auto detect calls Clipdrop Remove Text and finds the watermark mask. Removal calls Clipdrop Cleanup on your mask. Images use 1–2 credits. Videos use 1 credit per frame, plus 1 if you auto detect. If Clipdrop reports a problem (no credits, rejected key, rate limit), SK Remove shows the message in the studio.</p>
+          <p>${
+            isOrrerie
+              ? 'Auto detect calls Orrerie Remove Text and finds the watermark mask. Removal calls Orrerie image.inpaint (LaMa) on your mask, at the original resolution. Each call uses 5 credits: the free plan covers 1,000 AI credits a month, about 200 removals, so images are comfortable and long videos are not. If Orrerie reports a problem (no credits, rejected key, rate limit), SK Remove shows the message in the studio.'
+              : 'Auto detect calls Clipdrop Remove Text and finds the watermark mask. Removal calls Clipdrop Cleanup on your mask. Images use 1–2 credits. Videos use 1 credit per frame, plus 1 if you auto detect. If Clipdrop reports a problem (no credits, rejected key, rate limit), SK Remove shows the message in the studio.'
+          }</p>
         </div>
       </div>`;
     return;
   }
 
   title.textContent = 'Connect the AI engine';
-  lead.textContent = 'SK Remove uses the Clipdrop API (Jasper) for real AI inpainting. The key lives only in the server environment — the browser never sees it.';
+  lead.textContent = 'SK Remove uses Orrerie for real AI inpainting (LaMa). The key lives only in the server environment — the browser never sees it.';
   body.innerHTML = `
     <div class="connect-grid">
       <div class="connect-step">
         <span class="step-num">1</span>
-        <h4>Get a Clipdrop API key</h4>
-        <p>Create a key in the Clipdrop (Jasper) dashboard. The same key works for Cleanup and Remove Text.</p>
+        <h4>Get an Orrerie API key</h4>
+        <p>Sign up at orrerie.ai — the free plan needs no card and includes 3,000 credits a month, 1,000 of them for AI tools. Create a key with the <code>tools.execute</code> scope in the dashboard.</p>
       </div>
       <div class="connect-step">
         <span class="step-num">2</span>
@@ -142,7 +149,7 @@ function renderConnectCard(s) {
         <p>In the project folder, copy the example file and set your key:</p>
         <code class="code-block">cp .env.example .env
 # edit .env, then set:
-CLIPDROP_API_KEY=your_key_here</code>
+ORRERIE_API_KEY=orr_live_your_key_here</code>
       </div>
       <div class="connect-step">
         <span class="step-num">3</span>
@@ -151,8 +158,8 @@ CLIPDROP_API_KEY=your_key_here</code>
       </div>
     </div>
     <div class="connect-actions">
-      <a class="btn btn-primary" href="https://clipdrop.co/apis" target="_blank" rel="noopener noreferrer">
-        Get a Clipdrop API key
+      <a class="btn btn-primary" href="https://orrerie.ai/" target="_blank" rel="noopener noreferrer">
+        Get an Orrerie API key
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
       </a>
       <a class="btn btn-ghost" href="#studio">Try the studio now</a>

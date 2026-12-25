@@ -89,7 +89,7 @@ export function initImageTab({ getStatus }) {
     if (!has) {
       setHint(el.processHint, 'Brush or box over the logo to start.');
     } else if (!getStatus().engine) {
-      setHint(el.processHint, 'AI engine is not connected yet. Add CLIPDROP_API_KEY to process.', 'warn');
+      setHint(el.processHint, 'AI engine is not connected yet. Add ORRERIE_API_KEY to process.', 'warn');
     } else {
       setHint(el.processHint, `Ready. The AI will rebuild ${(coverage * 100).toFixed(coverage < 0.01 ? 2 : 1)}% of the image.`, 'ok');
     }
@@ -113,9 +113,11 @@ export function initImageTab({ getStatus }) {
     }
     setHint(
       el.modeHint,
-      mode === 'quality'
-        ? 'HD Quality asks Clipdrop for the slower "quality" mode: cleaner edges, longer wait.'
-        : 'Fast is quicker. HD Quality takes longer and gives cleaner edges.',
+      getStatus().engine === 'orrerie'
+        ? 'Orrerie runs LaMa at full quality, so Fast and HD Quality give the same result. The switch only changes the call on Clipdrop.'
+        : mode === 'quality'
+          ? 'HD Quality asks Clipdrop for the slower "quality" mode: cleaner edges, longer wait.'
+          : 'Fast is quicker. HD Quality takes longer and gives cleaner edges.',
     );
   }
 
@@ -286,7 +288,9 @@ export function initImageTab({ getStatus }) {
       el.result,
       test
         ? 'Result from the local ffmpeg test engine (delogo). This is not AI output.'
-        : `Real AI inpainting with Clipdrop Cleanup (${job.result?.mode === 'quality' ? 'HD Quality' : 'Fast'} mode). Output keeps the original ${job.image.width} × ${job.image.height} resolution.`,
+        : job.result?.engine === 'orrerie'
+          ? `Real AI inpainting with Orrerie (LaMa), ${job.result?.credits ?? 5} credits. Output keeps the original ${job.image.width} × ${job.image.height} resolution.`
+          : `Real AI inpainting with Clipdrop Cleanup (${job.result?.mode === 'quality' ? 'HD Quality' : 'Fast'} mode). Output keeps the original ${job.image.width} × ${job.image.height} resolution.`,
     );
     requestAnimationFrame(() => el.result.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }

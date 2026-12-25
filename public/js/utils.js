@@ -80,6 +80,7 @@ export function setBusy(btn, busy, busyText) {
 }
 
 export function engineLabel(engine) {
+  if (engine === 'orrerie') return 'AI · Orrerie (LaMa)';
   if (engine === 'clipdrop') return 'AI · Clipdrop';
   if (engine === 'local-test') return 'Test engine · not AI';
   return 'Pending';
