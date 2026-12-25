@@ -343,7 +343,15 @@
               </label>
             </div>
             <div class="card step-card">
-              <div class="step-title"><span class="step-num">3</span><h3>Quality &amp; cost</h3></div>
+              <div class="step-title"><span class="step-num">3</span><h3>How to remove it</h3></div>
+              <div class="segmented" id="vidEngine" role="group" aria-label="Removal engine">
+                <button class="seg is-active" data-engine="free" type="button" aria-pressed="true">Free &middot; no credits</button>
+                <button class="seg" data-engine="ai" type="button" aria-pressed="false">AI &middot; per frame</button>
+              </div>
+              <p class="hint" id="vidEngineHint">Free uses ffmpeg delogo in one pass: no key, no credits, unlimited. It fills the box from its edges, so the covered area goes soft rather than being rebuilt.</p>
+            </div>
+            <div class="card step-card">
+              <div class="step-title"><span class="step-num">4</span><h3>Quality &amp; cost</h3></div>
               <div class="segmented" id="vidMode" role="group" aria-label="Quality mode">
                 <button class="seg is-active" data-mode="fast" type="button" aria-pressed="true">Fast</button>
                 <button class="seg" data-mode="quality" type="button" aria-pressed="false">HD Quality</button>
