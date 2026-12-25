@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: sk-remove
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/status
+    envVars:
+      - key: CLIPDROP_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        generateValue: true
+      - key: STORAGE_DIR
+        value: /tmp/sk-remove-storage
