@@ -15,9 +15,10 @@ export async function ffmpegAvailable() {
   }
 }
 
-function run(args, { timeoutMs = 0, onStderr } = {}) {
+function run(args, { timeoutMs = 0, onStderr, onChild } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(config.ffmpegPath, ['-hide_banner', '-nostdin', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    if (onChild) onChild(child);
     let stderr = '';
     const timer = timeoutMs
       ? setTimeout(() => {
@@ -152,6 +153,34 @@ export function decodeLowResGray(file, lowW, lowH) {
       else reject(new AppError('FFMPEG', `Could not read video frames: ${stderr.trim()}`, 500));
     });
   });
+}
+
+/**
+ * Remove a fixed box from a whole video in one ffmpeg pass, no AI and no key.
+ * `delogo` interpolates the covered area from its border, so it is free and
+ * instant but it softens whatever it covers. Resolution, frame rate and audio
+ * are kept.
+ */
+export async function delogoVideo({ input, output, box, hasAudio, audioCodec, onChild }) {
+  const { width, height } = box;
+  const x = Math.max(1, Math.trunc(box.x));
+  const y = Math.max(1, Math.trunc(box.y));
+  const w = Math.min(Math.trunc(box.w), width - x - 1);
+  const h = Math.min(Math.trunc(box.h), height - y - 1);
+  if (w < 4 || h < 4) {
+    throw new AppError('MASK_TOO_SMALL', 'The selected area is too small to remove. Brush or box a larger area.', 422);
+  }
+  const args = ['-y', '-i', input, '-vf', `delogo=x=${x}:y=${y}:w=${w}:h=${h}`, '-fps_mode', 'passthrough'];
+  if (hasAudio) {
+    args.push('-map', '0:v:0', '-map', '0:a:0');
+    const copyable = ['aac', 'mp3', 'ac3', 'eac3', 'alac'].includes(audioCodec);
+    if (copyable) args.push('-c:a', 'copy');
+    else args.push('-c:a', 'aac', '-b:a', '256k');
+  } else {
+    args.push('-map', '0:v:0', '-an');
+  }
+  args.push('-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output);
+  await run(args, { timeoutMs: 30 * 60_000, onChild });
 }
 
 /** Rebuild the final MP4 from processed PNG frames, keeping the original audio. */

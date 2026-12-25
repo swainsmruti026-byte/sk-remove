@@ -35,8 +35,13 @@ export const config = {
     imageMinSide: 32,
     imageTypes: ['jpg', 'jpeg', 'png', 'webp'],
     videoMaxBytes: num(process.env.MAX_VIDEO_MB, 150) * 1024 * 1024,
-    videoMaxDurationSec: num(process.env.MAX_VIDEO_DURATION_SEC, 30),
-    videoMaxFrames: num(process.env.MAX_VIDEO_FRAMES, 900),
+    // Upload limits apply to both engines. The free delogo path does one pass and
+    // never decodes frames, so it can take longer clips than the per-frame AI path.
+    videoMaxDurationSec: num(process.env.MAX_VIDEO_DURATION_SEC, 120),
+    videoMaxFrames: num(process.env.MAX_VIDEO_FRAMES, 3600),
+    // The AI path sends one request per frame, so it keeps its own, tighter caps.
+    aiVideoMaxDurationSec: num(process.env.MAX_AI_VIDEO_DURATION_SEC, 30),
+    aiVideoMaxFrames: num(process.env.MAX_AI_VIDEO_FRAMES, 900),
     videoMaxMegapixels: 16,
     videoTypes: ['mp4', 'mov'],
   },
@@ -74,6 +79,8 @@ export function publicStatus() {
       videoMaxMB: Math.round(config.limits.videoMaxBytes / (1024 * 1024)),
       videoMaxDurationSec: config.limits.videoMaxDurationSec,
       videoMaxFrames: config.limits.videoMaxFrames,
+      aiVideoMaxDurationSec: config.limits.aiVideoMaxDurationSec,
+      aiVideoMaxFrames: config.limits.aiVideoMaxFrames,
       videoMaxMegapixels: config.limits.videoMaxMegapixels,
       videoTypes: ['MP4', 'MOV'],
     },

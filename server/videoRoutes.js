@@ -9,7 +9,7 @@ import * as store from './store.js';
 import * as ff from './ffmpeg.js';
 import { diffMask, readMask } from './imaging.js';
 import { detectRemoveText, assertEngine } from './inpaint.js';
-import { startVideoPipeline, cancelVideoJob, isRunning } from './videoPipeline.js';
+import { startVideoPipeline, startFreeVideo, cancelVideoJob, isRunning } from './videoPipeline.js';
 
 const router = express.Router();
 
@@ -68,14 +68,14 @@ router.post('/video/upload', upload.single('file'), async (req, res) => {
     if (info.duration > lim.videoMaxDurationSec + 0.05) {
       throw new AppError(
         'TOO_LONG',
-        `This video is ${info.duration.toFixed(1)} seconds long. The limit is ${lim.videoMaxDurationSec} seconds because every frame is a separate AI call. Trim it and upload again.`,
+        `This video is ${info.duration.toFixed(1)} seconds long. The limit is ${lim.videoMaxDurationSec} seconds. Trim it and upload again.`,
         422,
       );
     }
     if (info.frameCount > lim.videoMaxFrames) {
       throw new AppError(
         'TOO_MANY_FRAMES',
-        `This video has about ${info.frameCount} frames at ${info.fps.toFixed(1)} fps. The limit is ${lim.videoMaxFrames} frames (one AI call per frame). Trim it or lower the frame rate and upload again.`,
+        `This video has about ${info.frameCount} frames at ${info.fps.toFixed(1)} fps. The limit is ${lim.videoMaxFrames} frames. Trim it or lower the frame rate and upload again.`,
         422,
       );
     }
@@ -172,27 +172,36 @@ router.post('/video/:id/process', maskUpload.single('mask'), async (req, res) =>
   if (!mask.bbox || mask.ratio < 0.00002) {
     throw new AppError('EMPTY_MASK', 'The removal area is empty. Brush or box over the logo first.', 422);
   }
-  try {
-    assertEngine();
-  } catch (err) {
-    await store.updateJob(job.id, {
-      status: 'error',
-      error: { code: err.code || 'ERROR', message: err.message },
-    });
-    throw err;
+  // Two engines: the free ffmpeg delogo pass (no key, no credits) and the AI
+  // path (one request per frame). The client picks one; nothing is switched silently.
+  const free = String(req.body?.engine || 'ai').toLowerCase() === 'free';
+  if (!free) {
+    try {
+      assertEngine();
+    } catch (err) {
+      await store.updateJob(job.id, {
+        status: 'error',
+        error: { code: err.code || 'ERROR', message: err.message },
+      });
+      throw err;
+    }
   }
   await fs.writeFile(path.join(dir, 'final-mask.png'), req.file.buffer);
   await store.updateJob(job.id, {
     status: 'processing',
     error: null,
     result: null,
-    engine: engineName(),
+    engine: free ? 'delogo' : engineName(),
   });
   const mode = req.body?.mode === 'quality' ? 'quality' : 'fast';
   const track = !['false', '0'].includes(String(req.body?.track ?? 'true').toLowerCase());
+  const grow = Math.min(40, Math.max(0, Number(req.body?.grow ?? 8) || 0));
 
   // Start in the background and answer at once; the browser polls /status.
-  startVideoPipeline(job.id, { maskRaw: mask.raw, bbox: mask.bbox, mode, track }).catch(async (err) => {
+  const run = free
+    ? startFreeVideo(job.id, { bbox: mask.bbox, grow })
+    : startVideoPipeline(job.id, { maskRaw: mask.raw, bbox: mask.bbox, mode, track });
+  run.catch(async (err) => {
     await store.updateJob(job.id, {
       status: 'error',
       progress: null,

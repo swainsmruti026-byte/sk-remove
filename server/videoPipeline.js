@@ -17,7 +17,102 @@ export function cancelVideoJob(id) {
   const state = running.get(id);
   if (!state) return false;
   state.cancelled = true;
+  if (state.kill) state.kill();
   return true;
+}
+
+/** Grow a mask bounding box a little, so the edge of the old logo cannot survive. */
+export function growBox(bbox, W, H, grow = 8) {
+  const x = Math.max(1, Math.floor(bbox.x - grow));
+  const y = Math.max(1, Math.floor(bbox.y - grow));
+  const w = Math.min(Math.ceil(bbox.w + grow * 2), W - x - 1);
+  const h = Math.min(Math.ceil(bbox.h + grow * 2), H - y - 1);
+  return { x, y, w, h, width: W, height: H };
+}
+
+/**
+ * The free video path: one ffmpeg delogo pass over the whole clip.
+ * No API key, no credits, no per-frame work. Keeps resolution, frame rate and audio.
+ */
+export async function startFreeVideo(jobId, { bbox, grow = 8 }) {
+  const job = store.getJob(jobId);
+  if (!job) throw new AppError('NOT_FOUND', 'Job not found.', 404);
+  const W = job.video.width;
+  const H = job.video.height;
+  const box = growBox(bbox, W, H, grow);
+
+  const state = { cancelled: false, kill: null };
+  running.set(jobId, state);
+
+  const dir = store.jobDir(jobId);
+  const original = path.join(dir, job.files.original);
+  const outPath = path.join(dir, 'result.mp4');
+  const startedAt = Date.now();
+
+  job.status = 'processing';
+  job.error = null;
+  job.result = null;
+  job.engine = 'delogo';
+  job.progress = {
+    startedAt: new Date(startedAt).toISOString(),
+    stage: 'inpainting',
+    percent: 15,
+    message: 'Removing the logo in one pass (ffmpeg delogo, free)',
+  };
+  await store.saveJob(job).catch(() => {});
+
+  try {
+    await ff.delogoVideo({
+      input: original,
+      output: outPath,
+      box,
+      hasAudio: job.video.hasAudio,
+      audioCodec: job.video.audioCodec,
+      onChild: (child) => {
+        state.kill = () => {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // already gone
+          }
+        };
+        if (state.cancelled) state.kill();
+      },
+    });
+    if (state.cancelled) throw new AppError('CANCELLED', 'Processing was cancelled.', 409);
+
+    const stat = await fs.stat(outPath);
+    job.files = { ...job.files, result: 'result.mp4' };
+    job.result = {
+      file: 'result.mp4',
+      width: W,
+      height: H,
+      bytes: stat.size,
+      duration: job.video.duration,
+      fps: job.video.fps,
+      frames: job.video.frameCount,
+      mode: 'free',
+      tracked: false,
+      trackScore: null,
+      engine: 'delogo',
+      credits: 0,
+      box,
+      hasAudio: job.video.hasAudio,
+    };
+    job.status = 'done';
+    job.progress = null;
+    job.error = null;
+  } catch (err) {
+    const cancelled = state.cancelled || err?.code === 'CANCELLED';
+    job.status = cancelled ? 'cancelled' : 'error';
+    job.progress = null;
+    job.error = cancelled ? null : { code: err?.code || 'ERROR', message: err?.message || 'Video processing failed.' };
+    await fs.rm(outPath, { force: true }).catch(() => {});
+  } finally {
+    job.updatedAt = new Date().toISOString();
+    await store.saveJob(job).catch(() => {});
+    running.delete(jobId);
+  }
 }
 
 /**
@@ -28,7 +123,7 @@ export async function startVideoPipeline(jobId, { maskRaw, bbox, mode, track }) 
   const job = store.getJob(jobId);
   if (!job) throw new AppError('NOT_FOUND', 'Job not found.', 404);
   const eng = engineName();
-  if (!eng) throw new AppError('NO_API_KEY', 'Add CLIPDROP_API_KEY to your .env file and restart the server.', 503);
+  if (!eng) throw new AppError('NO_API_KEY', 'Add ORRERIE_API_KEY to your .env file and restart the server, or use the free removal.', 503);
 
   const state = { cancelled: false };
   running.set(jobId, state);
@@ -56,6 +151,22 @@ export async function startVideoPipeline(jobId, { maskRaw, bbox, mode, track }) 
     job.engine = eng;
     await fs.mkdir(framesDir, { recursive: true });
     await fs.mkdir(outDir, { recursive: true });
+
+    // The AI path sends one request per frame, so it keeps its own tighter caps.
+    if (job.video.duration > config.limits.aiVideoMaxDurationSec + 0.05) {
+      throw new AppError(
+        'TOO_LONG',
+        `The AI path sends one request per frame, so it is limited to ${config.limits.aiVideoMaxDurationSec} seconds. Use the free removal (ffmpeg delogo) for longer clips, or trim this one.`,
+        422,
+      );
+    }
+    if (job.video.frameCount > config.limits.aiVideoMaxFrames) {
+      throw new AppError(
+        'TOO_MANY_FRAMES',
+        `This clip has about ${job.video.frameCount} frames. The AI path is limited to ${config.limits.aiVideoMaxFrames} frames (one request per frame). Use the free removal (ffmpeg delogo) instead, or trim it.`,
+        422,
+      );
+    }
 
     // 1. Extract every frame as lossless PNG.
     setProgress({ stage: 'extract', percent: 1, message: 'Reading video frames' });
