@@ -10,9 +10,12 @@ import { ffmpegAvailable } from './ffmpeg.js';
 import imageRoutes from './imageRoutes.js';
 import videoRoutes from './videoRoutes.js';
 import jobRoutes from './jobRoutes.js';
+import { visitorCookie } from './visitor.js';
 
 const app = express();
 app.disable('x-powered-by');
+// Render terminates TLS in front of the app, so req.secure must read x-forwarded-proto.
+app.set('trust proxy', 1);
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -20,6 +23,10 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
+
+// Per-browser job scoping: a random id in an httpOnly cookie, created on the first
+// request. Every job route filters by it, so visitors never see each other's files.
+app.use(visitorCookie);
 
 // Optional shared-password gate. Set APP_PASSWORD in the environment to require a
 // password for the whole app (page, static files and every API route). When the

@@ -46,7 +46,7 @@ function requireConsent(req) {
 }
 
 function getVideoJob(req) {
-  const job = store.getJob(req.params.id);
+  const job = store.getJob(req.params.id, req.visitorId);
   if (!job || job.type !== 'video') throw new AppError('NOT_FOUND', 'Video job not found. Upload the video again.', 404);
   return job;
 }
@@ -85,6 +85,7 @@ router.post('/video/upload', upload.single('file'), async (req, res) => {
 
     const refTime = Number(Math.min(0.8, Math.max(0, info.duration * 0.25)).toFixed(3));
     const job = await store.createJob('video', {
+      owner: req.visitorId,
       name: safeName(file.originalname),
       engine: engineName(),
       files: { original: `original.${ext}` },

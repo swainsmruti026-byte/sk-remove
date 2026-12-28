@@ -38,7 +38,7 @@ function requireConsent(req) {
 }
 
 function getImageJob(req) {
-  const job = store.getJob(req.params.id);
+  const job = store.getJob(req.params.id, req.visitorId);
   if (!job || job.type !== 'image') throw new AppError('NOT_FOUND', 'Image job not found. Upload the image again.', 404);
   return job;
 }
@@ -89,6 +89,7 @@ router.post('/image/upload', upload.single('file'), async (req, res) => {
 
   const origExt = EXT_BY_FORMAT[meta.format];
   const job = await store.createJob('image', {
+    owner: req.visitorId,
     name: safeName(file.originalname),
     engine: engineName(),
     files: { original: `original.${origExt}`, source: `source.${sourceExt}` },

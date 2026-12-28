@@ -55,6 +55,9 @@ export async function createJob(type, meta) {
   const job = {
     id: newId(),
     type,
+    // The browser that created this job. Set by the route from the visitor cookie;
+    // jobs are only ever listed or served back to the same browser.
+    owner: meta?.owner || null,
     status: 'uploaded',
     error: null,
     createdAt: now,
@@ -69,13 +72,17 @@ export async function createJob(type, meta) {
   await fs.mkdir(jobDir(job.id), { recursive: true });
   index.set(job.id, job);
   await saveJob(job);
-  await pruneOld();
+  await pruneOld(job.owner);
   return job;
 }
 
-export function getJob(id) {
+/** Look up a job. Pass an owner to require that the job belongs to that browser. */
+export function getJob(id, owner) {
   if (!/^[a-f0-9]{6,40}$/.test(String(id))) return null;
-  return index.get(id) || null;
+  const job = index.get(id) || null;
+  if (!job) return null;
+  if (owner !== undefined && job.owner !== owner) return null;
+  return job;
 }
 
 export async function updateJob(id, patch, { save = true } = {}) {
@@ -94,19 +101,21 @@ export async function deleteJob(id) {
   return true;
 }
 
-export function listJobs() {
-  return [...index.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+/** Every job, or only one browser's jobs when an owner is given. */
+export function listJobs(owner) {
+  const jobs = owner === undefined ? [...index.values()] : [...index.values()].filter((job) => job.owner === owner);
+  return jobs.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-export function jobFiles(id, name) {
-  const job = getJob(id);
+export function jobFiles(id, name, owner) {
+  const job = getJob(id, owner);
   if (!job) return null;
   if (!/^[A-Za-z0-9._-]+$/.test(name) || name.includes('..')) return null;
   return path.join(jobDir(id), name);
 }
 
-async function pruneOld() {
-  const finished = listJobs().filter((j) => j.status !== 'processing' && j.status !== 'uploaded');
+async function pruneOld(owner) {
+  const finished = listJobs(owner).filter((j) => j.status !== 'processing' && j.status !== 'uploaded');
   const excess = finished.slice(config.historyLimit);
   for (const job of excess) {
     index.delete(job.id);

@@ -16,19 +16,20 @@ const MIME = {
   '.mov': 'video/quicktime',
 };
 
+// Only this browser's jobs. The visitor cookie is set in index.js.
 router.get('/history', (req, res) => {
-  const jobs = store.listJobs().map((job) => store.presentJob(job));
+  const jobs = store.listJobs(req.visitorId).map((job) => store.presentJob(job));
   res.json({ jobs });
 });
 
 router.get('/jobs/:id', (req, res) => {
-  const job = store.getJob(req.params.id);
+  const job = store.getJob(req.params.id, req.visitorId);
   if (!job) throw new AppError('NOT_FOUND', 'Job not found. It may have been deleted.', 404);
   res.json({ job: store.presentJob(job), running: isRunning(job.id) });
 });
 
 router.get('/jobs/:id/file/:name', (req, res, next) => {
-  const filePath = store.jobFiles(req.params.id, req.params.name);
+  const filePath = store.jobFiles(req.params.id, req.params.name, req.visitorId);
   if (!filePath) throw new AppError('NOT_FOUND', 'File not found.', 404);
   let stat;
   try {
@@ -53,7 +54,7 @@ router.get('/jobs/:id/file/:name', (req, res, next) => {
 });
 
 router.delete('/jobs/:id', async (req, res) => {
-  const job = store.getJob(req.params.id);
+  const job = store.getJob(req.params.id, req.visitorId);
   if (!job) throw new AppError('NOT_FOUND', 'Job not found. It may already be deleted.', 404);
   if (isRunning(job.id)) {
     cancelVideoJob(job.id);
